@@ -21,12 +21,68 @@ from __future__ import annotations
 import os
 from datetime import timedelta
 
-# Uncomment as you implement Milestone 1:
-# from feast import Entity, FeatureView, Field, FileSource
-# from feast.types import Float32, Float64, Int32, Int64, String
+from feast import Entity, FeatureView, Field, FileSource, ValueType
+from feast.types import Float64, Int64, String
 
 OFFLINE_FEATURES_URI = "s3://feast-offline/features/employee_churn_features.parquet"
 S3_ENDPOINT_URL = os.getenv("FEAST_S3_ENDPOINT_URL", "http://minio:9000")
 DEFAULT_FEATURE_TTL = timedelta(days=365)
 
-# TODO (Student — Milestone 1): Define Entity, FileSource, and FeatureView below.
+FEATURE_VIEW_NAME = "employee_churn_features"
+
+# Leak-free rolling windows computed in src/01_build_features.py
+# (current day + 6 / 29 previous rows per emp_id, never future rows).
+ROLLING_FEATURES: dict[str, object] = {
+    "avg_daily_hours_7d": Float64,
+    "avg_daily_hours_30d": Float64,
+    "overtime_days_7d": Int64,
+    "weekend_work_days_30d": Int64,
+    "avg_billable_ratio_30d": Float64,
+}
+
+# Daily profile & survey attributes passed through from the raw snapshot.
+PROFILE_FEATURES: dict[str, object] = {
+    "department": String,
+    "seniority_level": String,
+    "work_mode": String,
+    "compa_ratio": Float64,
+    "tenure_years": Float64,
+    "months_since_promotion": Float64,
+    "distance_km": Float64,
+    "daily_hours": Float64,
+    "enps_score": Float64,
+    "work_life_balance": Float64,
+    "compensation_fairness": Float64,
+    "manager_support": Float64,
+    "career_growth": Float64,
+}
+
+FEATURE_NAMES: list[str] = [*ROLLING_FEATURES, *PROFILE_FEATURES]
+
+employee = Entity(
+    name="emp_id",
+    join_keys=["emp_id"],
+    value_type=ValueType.STRING,
+    description="CorpTech employee identifier (EMP_0001 ... EMP_1200).",
+)
+
+employee_features_source = FileSource(
+    name="employee_churn_features_source",
+    path=OFFLINE_FEATURES_URI,
+    timestamp_field="event_timestamp",
+    created_timestamp_column="created_timestamp",
+    s3_endpoint_override=S3_ENDPOINT_URL,
+)
+
+employee_churn_features = FeatureView(
+    name=FEATURE_VIEW_NAME,
+    entities=[employee],
+    ttl=DEFAULT_FEATURE_TTL,
+    schema=[
+        Field(name=name, dtype=dtype)
+        for name, dtype in {**ROLLING_FEATURES, **PROFILE_FEATURES}.items()
+    ],
+    online=True,
+    source=employee_features_source,
+    tags={"team": "corptech-mlops", "milestone": "1"},
+)
