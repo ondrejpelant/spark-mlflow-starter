@@ -78,17 +78,17 @@ services:
       --artifacts-destination s3://mlflow/
       --serve-artifacts
       --host 0.0.0.0
-      --port 5000
+      --port 5001
     environment:
       MLFLOW_S3_ENDPOINT_URL: http://minio:9000
       AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-minioadmin}
       AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin}
       AWS_DEFAULT_REGION: us-east-1
-      MLFLOW_SERVER_ALLOWED_HOSTS: "localhost,localhost:5000,127.0.0.1,127.0.0.1:5000,mlflow,mlflow:5000"
+      MLFLOW_SERVER_ALLOWED_HOSTS: "localhost,localhost:5000,localhost:5001,127.0.0.1,127.0.0.1:5000,127.0.0.1:5001,mlflow,mlflow:5000,mlflow:5001"
     ports:
-      - "${MLFLOW_PORT:-5000}:5000"
+      - "${MLFLOW_PORT:-5001}:5001"
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:5000/health"]
+      test: ["CMD", "curl", "-fsS", "http://localhost:5001/health"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -158,7 +158,7 @@ services:
       - "${JUPYTER_PORT:-8888}:8888"
       - "${SPARK_UI_PORT:-4040}:4040"
     environment:
-      MLFLOW_TRACKING_URI: http://mlflow:5000
+      MLFLOW_TRACKING_URI: http://mlflow:5001
       MLFLOW_S3_ENDPOINT_URL: http://minio:9000
       FEAST_S3_ENDPOINT_URL: http://minio:9000
       AWS_ENDPOINT_URL: http://minio:9000
