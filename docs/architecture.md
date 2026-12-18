@@ -84,14 +84,64 @@ smaller batches.
 
 ## 3. Experiment Comparison & Champion Promotion Policy (Milestone 2)
 
-<!-- TODO: Summarize your model comparison from `notebooks/sandbox.ipynb` and your automated promotion rule in `src/02_train_model.py`. -->
+### Data and temporal split
+
+Training features are loaded with `FeatureStore.get_historical_features()` in batches of 10,000
+rows to limit memory use. The data is split by time, never randomly:
+
+| Part | Period | Rows | Positives |
+| :--- | :--- | ---: | ---: |
+| Training | before `2026-05-15` | 158,434 | 2,246 (1.42%) |
+| Validation | from `2026-05-15` | 52,617 | 1,016 (1.93%) |
+
+The last 30 days of the training period are used to choose the decision threshold with the highest
+business profit. The model is then retrained on the full training period, so validation data does
+not influence the threshold.
+
+### Model comparison
+
+Both models use the same 18 features, median imputation, scaling, one-hot encoding and balanced
+class weights. The results below come from `src/02_train_model.py`.
 
 | Model | Temporal Split Cutoff | Validation ROC-AUC | Validation F1 | Business Profit (EUR) | Promoted to `@champion`? |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| Logistic Regression (Baseline) | `2026-05-15` | <!-- TODO --> | <!-- TODO --> | <!-- TODO --> | <!-- TODO --> |
-| LightGBM (Challenger) | `2026-05-15` | <!-- TODO --> | <!-- TODO --> | <!-- TODO --> | <!-- TODO --> |
+| Logistic Regression (Baseline) | `2026-05-15` | 0.858 | 0.218 | 684,000 | Yes (v1) |
+| LightGBM (Challenger) | `2026-05-15` | 0.824 | 0.203 | 666,000 | No |
 
-- **Promotion Gate Logic:** <!-- TODO: Describe which metric decides promotion and how MlflowClient handles missing initial @champion -->
+Business profit is `TP * 13,000 - FP * 2,000`. Accuracy is not used because a model predicting that
+nobody leaves would be about 98% accurate and still useless.
+
+The script promotes Logistic Regression because it had the higher profit in the scripted run. The
+gap is small, so we also checked stability in `sandbox.ipynb`. Across 14 combinations of random seed
+and row order, LightGBM profit ranged from 8,000 to 1,568,000 EUR (median 879,500 EUR) and exceeded
+Logistic Regression in 9 of them. Profit alone therefore does not prove that Logistic Regression is
+better. We still consider it the safer champion: its result does not depend on seed or row order,
+it has a higher ROC-AUC, and it outperformed LightGBM in all 14 cases when training ended on
+14 April.
+
+### Promotion gate logic
+
+- **Deciding metric:** business profit on the validation period.
+- **Candidate selection:** the script trains both models and selects the more profitable one.
+- **Missing champion:** if the registered model or the alias does not exist, the best candidate is
+  registered and receives `@champion`.
+- **Existing champion:** the champion is loaded from the registry and re-evaluated on the same
+  validation data. The challenger is registered and the alias moved only if its profit is strictly
+  higher. A tie keeps the current champion.
+- **Verification:** the first run promoted version 1. A second run produced the same profit and
+  correctly kept the existing champion.
+
+The decision threshold (`0.82`) is stored inside the registered model, so batch inference can call
+`predict()` without knowing any training details.
+
+### Limitations
+
+- Profit is counted per employee-day, not per employee. It is suitable for comparing models but is
+  not a forecast of real savings.
+- Labels look 30 days ahead, so training rows just before the cutoff contain outcomes that would not
+  yet be known in production. When training ended on 14 April, profit dropped to 216,000 EUR for
+  Logistic Regression and to between -575,000 and 191,000 EUR for LightGBM.
+- The same validation period is used to compare the models and to report results, so the reported numbers may be slightly optimistic.
 
 ---
 
