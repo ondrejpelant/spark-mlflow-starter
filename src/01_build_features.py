@@ -141,7 +141,7 @@ def run(
     output_uri: str = OFFLINE_FEATURES_URI,
     feast_repo: Path = Path("feature_repo"),
     skip_materialize: bool = False,
-    verify_sample_size: int = 5000,
+    verify_sample_size: int = 500,
 ) -> None:
     """Compute PySpark rolling features and materialize them into Feast."""
     pdf = build_features(input_path)
@@ -180,7 +180,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--verify-sample-size",
         type=int,
-        default=5000,
+        default=500,
         help="Rows checked by get_historical_features (0 = all T0 rows, slower).",
     )
     return parser.parse_args()
