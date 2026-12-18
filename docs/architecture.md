@@ -147,19 +147,100 @@ The decision threshold (`0.82`) is stored inside the registered model, so batch 
 
 ## 4. Drift Monitoring, Alert Thresholds & Incident Diagnosis (Milestones 3–4)
 
-<!-- TODO: Document your findings when comparing T0 vs T1_normal and T0 vs T2_drift:
-1. Observed PSI values, drifted feature share, and missing-value ratios for T1 vs T2.
-2. Why `03_batch_inference.py` still succeeds without throwing an exception on T2, yet produces shifted predictions.
-3. Recommended remediation steps (upstream DQ gate, retraining vs fixing upstream pipeline).
--->
+### Batch inference
+
+`src/03_batch_inference.py` loads the model only from `models:/corptech_employee_churn@champion`
+and reads the required columns from the model signature. Rolling features are computed from the
+incoming batch only, so the first days of a batch use a shorter history than in training.
+
+| Batch | Rows | Flagged rows | Flagged employees |
+| :--- | ---: | ---: | ---: |
+| `T1_normal` | 20,781 | 893 | 70 |
+| `T2_drift` | 20,781 | 2,038 | 173 |
+
+### Monitoring setup
+
+Each batch is compared with the training dataset `T0`, scored by the same model version. Evidently
+calculates PSI for 11 input features and `prediction_proba`. A column counts as drifted when its PSI
+is at least 0.1.
+
+| Alert | Condition |
+| :--- | :--- |
+| Dataset Drift Detected | At least 30% of monitored columns drifted, or prediction PSI is at least 0.2 |
+| Upstream eNPS Missing Values Spike | More than 5% of `enps_score` values are missing |
+
+### Results
 
 | Batch | Dataset Drift Detected | Drifted Features Share | Prediction Drift PSI | `enps_score` Missing Ratio | Mean `daily_hours` | Mean Predicted Churn Prob |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `T1_normal` | <!-- TODO --> | <!-- TODO --> | <!-- TODO --> | <!-- TODO --> | <!-- TODO --> | <!-- TODO --> |
-| `T2_drift` | <!-- TODO --> | <!-- TODO --> | <!-- TODO --> | <!-- TODO --> | <!-- TODO --> | <!-- TODO --> |
+| `T1_normal` | No | 16.7% (2 of 12) | 0.012 | 0.0% | 5.28 | 0.282 |
+| `T2_drift` | Yes | 33.3% (4 of 12) | 0.184 | 15.0% | 7.40 | 0.405 |
+
+| Feature PSI | `T1_normal` | `T2_drift` |
+| :--- | ---: | ---: |
+| `daily_hours` | 0.004 | 4.411 |
+| `months_since_promotion` | 0.705 | 0.705 |
+| `tenure_years` | 0.233 | 0.233 |
+| `enps_score` | 0.010 | 0.011 |
+
+**T1 is healthy.** Only `months_since_promotion` and `tenure_years` drifted. Both grow naturally with
+time, so no action is needed.
+
+**T2 has two separate data problems**, described below.
+
+### Incident diagnosis
+
+1. **Inflated working hours.** `T2` covers the same employees as `T1`, and its non-zero `daily_hours`
+   values are exactly 1.4 times higher, while zero-hour days remain zero. Real behaviour would not
+   change by an identical factor for everyone, which points to a systematic upstream error, such as
+   a wrong unit or conversion in the timesheet pipeline.
+2. **Missing survey scores.** 15% of `enps_score` values are missing, at a similar rate in all
+   departments and on all days. This suggests a general failure in survey ingestion rather than a
+   problem in one team.
+
+**Main cause of the shifted predictions:** replacing only the hours-based features with the correct
+`T1` values reduced the flagged rows from 2,038 to 844, close to the 893 in `T1`. Restoring only
+`enps_score` left 2,110 flagged rows. The additional alerts were therefore caused by the working
+hours, not by the missing survey scores.
+
+### Why inference does not fail
+
+The batch still has the expected columns and data types, so no exception is raised. Missing
+`enps_score` values are filled with the training median, and inflated hours are valid numbers. The
+model therefore returns plausible but misleading predictions. This silent failure is why
+monitoring is needed in addition to error handling.
+
+PSI alone would also miss the survey problem, because the remaining `enps_score` values keep almost
+the same distribution. The separate missing-value check is essential.
+
+### Recommended remediation
+
+1. Do not act on the `T2` predictions, because most additional flags come from incorrect data.
+2. Fix the timesheet and survey pipelines, reload the batch and score it again.
+3. Add a data quality gate before inference that rejects a batch when more than 5% of `enps_score`
+   values are missing or when average working hours change sharply.
+4. Do not retrain on `T2`, because the model would learn from incorrect data. Retrain only if the
+   drift remains after the data has been verified.
+
+### Limitations
+
+- The drift alert for `T2` is close to its threshold (33.3% against 30%). With all 16 raw input
+  features monitored instead, the share would be 18.8% and, with a prediction PSI of 0.184, this
+  alert would not fire. The result depends on the selected columns, so an additional alert for a
+  very high PSI of a single feature would be more robust.
+- Drift shows that data has changed, not that predictions are wrong. Actual model quality can be
+  measured only after the 30-day outcomes are known.
 
 ### Grafana Dashboard Screenshots
 
-<!-- TODO: Save compressed PNG screenshots under `docs/images/` and link them below. -->
-- **Healthy Batch (`T1_normal`):** `<!-- TODO: add screenshot link -->`
-- **Drift & DQ Alert (`T2_drift`):** `<!-- TODO: add screenshot link -->`
+**Both batches:** `T1_normal` is STABLE and `T2_drift` shows DRIFT ALERT.
+
+![Grafana dashboard for T1 and T2](images/t1_t2_dashboard.png)
+
+**Healthy batch (`T1_normal`):** no alert is firing.
+
+![Alert rules for T1](images/t1_alerts.png)
+
+**Drift and data quality alerts (`T2_drift`):** both alerts are firing.
+
+![Alert rules for T2](images/t2_alerts.png)

@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import importlib
 import json
 from pathlib import Path
 
-import pytest
 import yaml
 
 from src.common.config import (
@@ -89,25 +87,6 @@ def test_makefile_recipes_use_tab_indentation() -> None:
             continue
         if in_target and line.startswith(" "):
             raise AssertionError(f"Makefile recipe line uses spaces instead of TAB: {line!r}")
-
-
-@pytest.mark.parametrize(
-    ("module_name", "kwargs"),
-    [
-        (
-            "src.04_drift_monitoring",
-            {
-                "reference_path": Path("data/raw_T0_train.parquet"),
-                "current_path": Path("data/predictions_T1_normal.parquet"),
-                "batch_name": "T1_normal",
-            },
-        ),
-    ],
-)
-def test_student_skeletons_raise_not_implemented(module_name: str, kwargs: dict) -> None:
-    module = importlib.import_module(module_name)
-    with pytest.raises(NotImplementedError):
-        module.run(**kwargs)
 
 
 def test_docker_compose_and_spark_dockerfile_settings() -> None:
