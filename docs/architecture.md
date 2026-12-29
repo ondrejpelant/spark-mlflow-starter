@@ -231,14 +231,33 @@ the same distribution. The separate missing-value check is essential.
 
 ### Grafana Dashboard Screenshots
 
-**Both batches:** `T1_normal` is STABLE and `T2_drift` shows DRIFT ALERT.
+All screenshots come from the runs of 29 December 2026. Grafana and MLflow show local time (CET),
+while `psql` prints UTC.
 
-![Grafana dashboard for T1 and T2](images/t1_t2_dashboard.png)
+**Healthy batch (`T1_normal`):** the status is STABLE and no alert is firing.
 
-**Healthy batch (`T1_normal`):** no alert is firing.
+![Grafana dashboard for T1](images/grafana_t1_dashboard.png)
 
-![Alert rules for T1](images/t1_alerts.png)
+![Alert rules for T1](images/grafana_t1_alerts.png)
 
-**Drift and data quality alerts (`T2_drift`):** both alerts are firing.
+**Drift and data quality alerts (`T2_drift`):** the status is DRIFT ALERT and both alerts are firing.
 
-![Alert rules for T2](images/t2_alerts.png)
+![Grafana dashboard for T2](images/grafana_t2_dashboard.png)
+
+![Alert rules for T2](images/grafana_t2_alerts.png)
+
+### Other evidence
+
+| Evidence | Screenshot |
+| :--- | :--- |
+| Evidently report for `T2_drift` | [evidently_t2.png](images/evidently_t2.png) |
+| Pushgateway metrics | [pushgateway.png](images/pushgateway.png) |
+| Postgres audit table `drift_runs` | [postgres_drift_runs.png](images/postgres_drift_runs.png) |
+| Feast tables in MinIO | [minio1.png](images/minio1.png), [minio2.png](images/minio2.png) |
+| Feast feature view and Redis size | [feast_redis.png](images/feast_redis.png) |
+| Feature build and online lookup | [make_build_features.png](images/make_build_features.png) |
+| MLflow runs and champion | [mlflow_runs.png](images/mlflow_runs.png), [mlflow_run_detail.png](images/mlflow_run_detail.png), [mlflow_champion.png](images/mlflow_champion.png) |
+| Feature importance | [feature_importance.png](images/feature_importance.png) |
+| Training output and champion gate | [make_train.png](images/make_train.png) |
+| Tests, lint and CI | [make_test.png](images/make_test.png), [make_lint.png](images/make_lint.png), [github_ci.png](images/github_ci.png) |
+| Running services and data splits | [docker_ps1.png](images/docker_ps1.png), [docker_ps2.png](images/docker_ps2.png) |
