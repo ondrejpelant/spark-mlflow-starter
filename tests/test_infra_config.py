@@ -1,4 +1,4 @@
-"""Tests verifying infrastructure provisioning, Feast config, and clean student TODO skeletons."""
+"""Tests verifying infrastructure provisioning and Feast configuration."""
 
 from __future__ import annotations
 

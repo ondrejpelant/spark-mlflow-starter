@@ -1,9 +1,5 @@
 # Operations Runbook
 
-> **Instructions:** Keep this runbook updated with verified commands, troubleshooting notes, and port/credential references for operating the local MLOps stack.
-
----
-
 ## 1. Prerequisites & First Boot
 
 - **Required:** Docker Desktop (with Docker Compose v2)
@@ -80,7 +76,7 @@ make monitor
 | :--- | :--- | :--- |
 | JupyterLab | `http://localhost:8888` | Token disabled (local dev) |
 | Spark UI *(active job)* | `http://localhost:4040` | — |
-| MLflow UI | `http://localhost:5001` *(host port set by `MLFLOW_PORT` in `.env`)* | — |
+| MLflow UI | `http://localhost:5000` *(host port set by `MLFLOW_PORT` in `.env`)* | — |
 | MinIO Console | `http://localhost:9001` | `minioadmin` / `minioadmin` |
 | Prometheus | `http://localhost:9090` | — |
 | Pushgateway | `http://localhost:9091` | — |
@@ -105,8 +101,9 @@ docker compose logs -f grafana mlflow
 
 ### Port conflicts
 
-- **MLflow:** the server listens on port `5001` inside Docker. The host port is set by
-  `MLFLOW_PORT` in `.env`. Use `5001` if port `5000` is already taken, which is common on macOS.
+- **MLflow:** the server always listens on port `5000` inside Docker. If port `5000` is already
+  taken on the host, which is common on macOS, set `MLFLOW_PORT=5001` in `.env` and open
+  `http://localhost:5001`. Do not change the container port in `docker-compose.yml`.
 - **Postgres:** set `POSTGRES_PORT=5433` in `.env` if port `5432` is already in use. Containers
   still connect to `postgres:5432`.
 - **MLflow returns `403 Invalid Host header`:** add the host and port to
