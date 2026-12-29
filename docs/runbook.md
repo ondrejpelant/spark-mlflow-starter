@@ -112,6 +112,16 @@ docker compose logs -f grafana mlflow
   docker compose up -d --force-recreate mlflow spark-jupyter
   ```
 
+### Stopping and restarting
+
+```bash
+docker compose stop     # keeps the data, model registry and images
+docker compose start    # starts the same containers again without a build
+```
+
+Do not use `docker compose down -v`. It deletes the MLflow database, the registered model and the
+MinIO data. Pushgateway is empty after a restart, so run `make monitor` again to restore the metrics.
+
 ### Memory
 
 - Allocate at least 8 GB of memory to Docker. Large Feast joins ran out of memory with about 4 GB.
