@@ -1,18 +1,10 @@
 """Milestone 3: Decoupled batch inference using MLflow Registry (@champion).
 
-TODO (Student Deliverable):
-1. Remain completely decoupled from `02_train_model.py` (no hardcoded model file paths or
-   training hyperparameters — load purely from MLflow Model Registry via `--model-uri`).
-2. Read the production batch (`--input`, e.g., `raw_T1_prod_normal.parquet` or
-   `raw_T2_prod_drift.parquet`) and compute/enrich the exact inference feature columns
-   expected by the registered model signature.
-3. Load the `@champion` model (`mlflow.pyfunc.load_model` or `mlflow.sklearn.load_model` /
-   `mlflow.lightgbm.load_model`) using `--model-uri`.
-4. Generate `prediction` (`int`, 0/1) and `prediction_proba` (`float`, churn probability)
-   plus `batch_name` and `model_uri` metadata columns.
-5. Save the scored DataFrame (preserving monitored input features such as `daily_hours`,
-   `enps_score`, `compa_ratio`, `work_life_balance`, etc.) to `--output` Parquet for
-   Milestone 4 drift monitoring.
+Steps:
+1. Load the model by its Registry URI, without any training code or model file paths.
+2. Compute the same rolling features as Milestone 1 on the incoming batch.
+3. Select the input columns required by the registered model signature.
+4. Save predictions, probabilities and monitored inputs for Milestone 4.
 """
 
 from __future__ import annotations

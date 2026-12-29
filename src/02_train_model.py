@@ -1,26 +1,12 @@
 """Milestone 2: Leak-free training via Feast, MLflow tracking & @champion promotion.
 
-TODO (Student Deliverable):
-1. Load the labeled entity spine `(emp_id, event_timestamp, churned_within_30d)`
-   from `--entity-input` (`data/raw_T0_train.parquet`).
-2. Pull point-in-time-correct training features via `FeatureStore.get_historical_features(...)`.
-3. Split strictly by time using `--cutoff-date` (e.g. train < cutoff, val >= cutoff)
-   — NEVER use random `train_test_split` on temporal employee data!
-4. Train candidate models explored in `notebooks/sandbox.ipynb` (e.g., Logistic Regression
-   baseline vs. LightGBM classifier inside a scikit-learn preprocessing `Pipeline`).
-   Note: The real 200-day Cloudflare R2 dataset has an imbalanced ~1–2% 30-day churn rate,
-   so consider `class_weight="balanced"` / `scale_pos_weight` and decision-threshold tuning
-   for `business_profit_eur`.
-5. Evaluate on the temporal validation set:
-   - `roc_auc`
-   - `f1`
-   - `business_profit_eur` (`TP * 13_000 - FP * 2_000`, assuming EUR 15,000 replacement cost
-     saved per retained churner minus EUR 2,000 retention incentive per flagged employee).
-6. Log parameters, metrics, a feature-importance Matplotlib PNG artifact, and model
-   input/output signature (`mlflow.models.infer_signature`) to MLflow.
-7. Compare candidate against the current `models:/<model_name>@<champion_alias>` (if one
-   exists); if better (e.g., higher `business_profit_eur` or `roc_auc`), register the new
-   version and move the `@champion` alias via `MlflowClient().set_registered_model_alias(...)`.
+Steps:
+1. Join T0 labels with point-in-time-correct features from Feast.
+2. Split strictly by time: train before the cutoff date, validate from the cutoff date.
+3. Choose each model's decision threshold on the last 30 days of the training period.
+4. Train Logistic Regression and LightGBM and evaluate ROC-AUC, F1 and business profit.
+5. Log parameters, metrics, feature importance and the model signature to MLflow.
+6. Move `@champion` only if the best candidate earns more than the current champion.
 """
 
 from __future__ import annotations

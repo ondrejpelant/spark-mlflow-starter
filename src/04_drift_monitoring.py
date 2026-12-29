@@ -1,45 +1,11 @@
 """Milestone 4: Evidently drift detection -> Prometheus Pushgateway & Postgres/Grafana.
 
-TODO (Student Deliverable):
-1. Load the reference dataset (`--reference`, e.g. `data/raw_T0_train.parquet` or a
-   scored T0 reference file) and the current production predictions (`--current`, e.g.
-   `data/predictions_T1_normal.parquet` or `data/predictions_T2_drift.parquet`).
-2. Align monitored columns (e.g. `daily_hours`, `enps_score`, `compa_ratio`,
-   `tenure_years`, `months_since_promotion`, `distance_km`, `billable_ratio`,
-   `work_life_balance`, `compensation_fairness`, `manager_support`, `career_growth`,
-   plus `prediction_proba` when available in both frames).
-3. Run Evidently 0.7 (`evidently==0.7.23`) drift analysis:
-       from evidently import Report
-       from evidently.metrics import MissingValueCount, ValueDrift
-       from evidently.presets import DataDriftPreset
-
-       report = Report([DataDriftPreset(method="psi"), ...], include_tests=True)
-       snapshot = report.run(reference_data=ref_df, current_data=curr_df)
-       result = snapshot.dict()
-   Save an interactive HTML report to `--html-report` via `snapshot.save_html(...)`.
-4. Extract key summary and per-feature metrics from `result["metrics"]`:
-   - `drifted_features_share` (`DriftedColumnsCount` -> `value["share"]`)
-   - `dataset_drift_detected` (`1.0` if `drifted_features_share >= 0.3`
-     or prediction PSI >= 0.2, else `0.0`)
-   - Per-feature PSI (`ValueDrift` where `config["column"] == feature`)
-   - `prediction_drift_score` (PSI on `prediction_proba`, or `0.0` if omitted)
-   - `enps_missing_ratio` (`curr_df["enps_score"].isna().mean()`)
-   - `daily_hours_mean` (`curr_df["daily_hours"].mean()`)
-   - `mean_predicted_prob` (`curr_df["prediction_proba"].mean()`)
-5. Push gauges to Prometheus Pushgateway (`Settings.from_env().pushgateway_url`,
-   job=`PUSHGATEWAY_JOB_NAME`, grouping_key=`{"batch": batch_name}`) using the exact
-   metric names in `src.common.config`:
-   - `METRIC_DATA_DRIFT_PSI` (`labels=["feature"]`)
-   - `METRIC_DATASET_DRIFT_SHARE`
-   - `METRIC_DATASET_DRIFT_DETECTED`
-   - `METRIC_PREDICTION_DRIFT_SCORE`
-   - `METRIC_MISSING_VALUE_RATIO` (`labels=["feature"]`)
-   - `METRIC_MEAN_PREDICTED_PROB`
-6. Insert one row per batch run into Postgres `mlops_monitoring.drift_runs`
-   (`batch_name`, `model_name`, `model_version`, `dataset_drift_detected`,
-   `drifted_features_share`, `max_feature_psi`, `prediction_drift_score`,
-   `enps_missing_ratio`, `daily_hours_mean`, `mean_predicted_prob`, `report_path`)
-   so Grafana (`http://localhost:3000`) renders live gauges, alerts, and run history.
+Steps:
+1. Score the T0 reference with the same model version as the current batch.
+2. Compare 11 input features and `prediction_proba` using Evidently PSI.
+3. Save an interactive HTML report.
+4. Push the metrics used by the Grafana dashboard and alerts to Pushgateway.
+5. Add one audit row to the Postgres table `drift_runs`.
 """
 
 from __future__ import annotations

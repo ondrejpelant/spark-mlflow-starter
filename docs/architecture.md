@@ -1,9 +1,5 @@
 # MLOps Architecture Design Document
 
-> **Instructions:** Complete each section below as you implement Milestones 1–4. Replace all `<!-- TODO: ... -->` placeholders with your concrete implementation choices, model comparison results, and Grafana evidence.
-
----
-
 ## 1. End-to-End System Architecture
 
 ```mermaid
@@ -114,10 +110,12 @@ nobody leaves would be about 98% accurate and still useless.
 The script promotes Logistic Regression because it had the higher profit in the scripted run. The
 gap is small, so we also checked stability in `sandbox.ipynb`. Across 14 combinations of random seed
 and row order, LightGBM profit ranged from 8,000 to 1,568,000 EUR (median 879,500 EUR) and exceeded
-Logistic Regression in 9 of them. Profit alone therefore does not prove that Logistic Regression is
-better. We still consider it the safer champion: its result does not depend on seed or row order,
-it has a higher ROC-AUC, and it outperformed LightGBM in all 14 cases when training ended on
-14 April.
+Logistic Regression in 9 of them. This also explains why the LightGBM run logged from the notebook
+shows 1,355,000 EUR and the scripted run 666,000 EUR: the settings and seed are the same, but the
+script sorts the rows by employee and date. Profit alone therefore does not prove that Logistic
+Regression is better. We still consider it the safer champion: its result does not depend on seed or
+row order, it has a higher ROC-AUC, and it outperformed LightGBM in all 14 cases when training ended
+on 14 April.
 
 ### Promotion gate logic
 
